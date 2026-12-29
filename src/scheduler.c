@@ -48,3 +48,14 @@ int task_current_id(void)
 {
     return current_task != NULL ? current_task->id : -1;
 }
+
+void task_yield(void)
+{
+    if (current_task == NULL)
+        return;
+
+    /* Block SIGALRM across the switch so a tick cannot interrupt mid-yield. */
+    block_alarm();
+    swapcontext(&current_task->context, &sched_context);
+    unblock_alarm();
+}

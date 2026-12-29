@@ -1,0 +1,20 @@
+# Build output (make)
+build/
+
+# CLion / CMake build folders
+cmake-build-*/
+
+# Compiled files
+*.o
+*.a
+*.out
+
+# Debugging
+core
+core.*
+vgcore.*
+
+# OS and editor junk
+.DS_Store
+*.swp
+*~

@@ -1,5 +1,5 @@
 /*
- * task.c - creating tasks (T10).
+ * task.c - creating tasks (T10) and finishing them (T11).
  *
  * A task is a function plus everything needed to pause and resume it:
  * its own stack and a saved CPU context (ucontext_t). task_create builds
@@ -33,7 +33,23 @@ static void task_entry(void)
     task_t *self = current_task;
     self->fn(self->arg);
 
-    /* When this function returns, uc_link takes control to sched_context. */
+    /*
+     * fn is finished. Block SIGALRM before marking the task DONE: otherwise
+     * a tick could land after the state change but before we leave, and the
+     * scheduler would save a DONE task's context and could free its stack
+     * while we are still running on it.
+     */
+    block_alarm();
+    self->state = TASK_DONE;
+
+    /*
+     * Leave for good. The scheduler frees this task (task_destroy) once it
+     * is back on its own stack; we cannot free the stack we are running on.
+     * setcontext installs sched_context's own signal mask.
+     */
+    setcontext(&sched_context);
+
+    /* Only reached if setcontext failed; uc_link then takes us there. */
 }
 
 task_t *task_create(task_fn fn, void *arg)
@@ -92,4 +108,18 @@ task_t *task_create(task_fn fn, void *arg)
     unblock_alarm();
 
     return t;
+}
+
+/*
+ * Free a finished task. Call only from the scheduler's context, after the
+ * task has switched away for the last time, and never on a task that is
+ * still in the ready queue. The stack goes first because the struct holds
+ * the only pointer to it.
+ */
+void task_destroy(task_t *t)
+{
+    if (t == NULL)
+        return;
+    free(t->stack);
+    free(t);
 }

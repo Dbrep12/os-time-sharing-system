@@ -1,15 +1,4 @@
-/*
- * test_task.c - tests for src/task.c (T10, T11).
- *
- * task.c needs the ready queue (T12), the alarm masking functions (T09) and
- * the scheduler's globals (T14). Until those exist, this file defines its
- * own versions of them. The linker takes a symbol from libsched.a only if
- * nothing has defined it yet, so these keep being used after the real
- * modules are merged.
- *
- * Here the test itself plays the scheduler: it sets current_task and
- * switches into the task with swapcontext.
- */
+/* Tests for src/task.c; stubs below override libsched.a at link time. */
 #include <signal.h>
 #include <stdio.h>
 
@@ -159,7 +148,7 @@ static void test_switch_runs_fn(void)
 
     current_task = t;
     t->state = TASK_RUNNING;
-    /* Saves "here" in sched_context; the task switches back here when done. */
+    /* Save here in sched_context; the task switches back when done. */
     CHECK(swapcontext(&sched_context, &t->context) == 0);
     current_task = NULL;
 
@@ -181,12 +170,7 @@ static void test_null_fn(void)
     task_destroy(NULL);   /* must be a no-op */
 }
 
-/*
- * A task that gives control back to the scheduler `yields` times before
- * returning, so tasks with different counts finish in different rounds.
- * (This is what task_yield, T15, will do; it is spelled out here so the
- * test does not depend on it.)
- */
+/* Switches back `yields` times before returning (stand-in for T15). */
 struct yielder {
     int yields;  /* how many times to switch back before finishing */
     int steps;   /* how many times the task has run so far          */
@@ -202,11 +186,7 @@ static void yielder_fn(void *arg)
     y->steps++;
 }
 
-/*
- * The test acts as a small round-robin scheduler: run each live task once
- * per round, and destroy the ones that come back DONE. Finishing order
- * should follow the yield counts, not the creation order.
- */
+/* Mini scheduler: tasks finish in yield order, not creation order. */
 static void test_finish_in_any_order(void)
 {
     enum { N = 4 };
@@ -239,7 +219,7 @@ static void test_finish_in_any_order(void)
             current_task = NULL;
 
             if (t[i]->state == TASK_DONE) {
-                /* Back on our own stack: now it is safe to free the task. */
+                /* Back on our own stack, so freeing is safe. */
                 order[n_done++] = i;
                 task_destroy(t[i]);
                 t[i] = NULL;
@@ -258,7 +238,7 @@ static void test_finish_in_any_order(void)
     for (int i = 0; i < N; i++)
         CHECK(y[i].steps == y[i].yields + 1);
 
-    /* Each task unblocked once when it started and blocked once to finish. */
+    /* One unblock at start and one block at finish per task. */
     CHECK(n_unblock - unblocks_before == N);
     CHECK(n_block - blocks_before == N);
     CHECK(!alarm_is_blocked());

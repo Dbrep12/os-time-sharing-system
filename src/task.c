@@ -57,12 +57,6 @@ static task_t *task_alloc(task_fn fn, void *arg)
     t->state = TASK_READY;
     t->next  = NULL;
 
-<<<<<<< Updated upstream
-    /* Queue isn't signal-safe and next_id++ isn't atomic. block SIGALRM. */
-    block_alarm();
-    t->id = next_id++;
-    queue_enqueue(t);
-=======
     return t;
 }
 
@@ -81,7 +75,6 @@ task_t *task_create(task_fn fn, void *arg)
         t->id = next_id++;
         queue_enqueue(t);
     }
->>>>>>> Stashed changes
     unblock_alarm();
 
     return t;

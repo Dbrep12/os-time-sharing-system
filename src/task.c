@@ -54,21 +54,27 @@ task_t *task_create(task_fn fn, void *arg)
 
     makecontext(&t->context, task_entry, 0);
 
-    t->fn    = fn;
-    t->arg   = arg;
+    t->fn  = fn;
+    t->arg = arg;
+
+    /* Publish the task atomically with respect to the timer. The scheduler
+     * must never observe a partially initialized TCB or a half-updated queue.
+     */
+    block_alarm();
+    t->id    = next_id++;
     t->state = TASK_READY;
     t->next  = NULL;
-
-    /* Queue isn't signal-safe and next_id++ isn't atomic. block SIGALRM. */
-    block_alarm();
-    t->id = next_id++;
     queue_enqueue(t);
     unblock_alarm();
 
     return t;
 }
 
-/* Free a DONE task's stack, then struct. scheduler only, never while queued. */
+/* Free a DONE task's stack, then struct. The scheduler calls this only while
+ * SIGALRM is already blocked and after the task has left the ready queue.
+ * Do not add a nested block/unblock pair here: unblock_alarm() would reopen
+ * SIGALRM before the scheduler has finished its critical section.
+ */
 void task_destroy(task_t *t)
 {
     if (t == NULL)

@@ -30,7 +30,15 @@ void sched_run(void)
          * task_entry unblocks), and returning here restores sched_context's
          * blocked mask.
          */
-        swapcontext(&sched_context, &next->context);
+        if (swapcontext(&sched_context, &next->context) == -1) {
+            /* Keep the task valid and queued if the context switch fails.
+             * Leave the loop rather than repeatedly retrying a bad context.
+             */
+            current_task = NULL;
+            next->state = TASK_READY;
+            queue_enqueue(next);
+            break;
+        }
         current_task = NULL;
 
         if (next->state == TASK_DONE) {
